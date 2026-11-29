@@ -1,8 +1,6 @@
-import 'dotenv/config';
 import { beforeEach } from 'vitest';
 
 process.env.NODE_ENV = 'test';
-// Force the test database — always override DATABASE_URL to prevent accidental dev/prod access.
 process.env.DATABASE_URL = 'postgresql://ecommerce_user:ecomerce@localhost:5433/ecommerce_test';
 process.env.CORS_ORIGIN ??= 'http://localhost:3001';
 process.env.JWT_SECRET ??= 'test-jwt-secret';
@@ -23,6 +21,14 @@ appConfig.s3.secretAccessKey = 'test-secret-key';
 appConfig.s3.bucket = 'test-category-images';
 
 beforeEach(async () => {
+  // CRITICAL SAFETY GUARD: Never allow beforeEach to run deleteMany on development or production databases!
+  const currentDbUrl = process.env.DATABASE_URL || '';
+  if (!currentDbUrl.toLowerCase().includes('test')) {
+    throw new Error(
+      `[DATABASE SAFETY GUARD] Aborting test cleanup! DATABASE_URL (${currentDbUrl}) does not contain 'test'. Refusing to delete data.`
+    );
+  }
+
   await prisma.banner.deleteMany().catch(() => {});
   await prisma.refund.deleteMany().catch(() => {});
   await prisma.storeSetting.deleteMany().catch(() => {});
